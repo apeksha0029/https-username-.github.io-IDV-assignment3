@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Assignment 3 - D3.js chart replicas (interactive)</title>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <style>
+    body{font-family: Inter, system-ui, Arial; background:#eceff1; margin:24px}
+    header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+    h1{font-size:18px;margin:0}
+    .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+    .card{background:#dce6e6;padding:14px;border-radius:6px;box-shadow:0 2px 4px rgba(0,0,0,0.06)}
+    .chart-title{font-size:14px;margin-bottom:8px}
+    svg{display:block;background:white;border-radius:4px}
+    .hint{font-size:12px;color:#333;margin-top:8px}
+    button.small{margin-top:8px;padding:6px 8px;border-radius:4px;border:0;background:#2b7a78;color:white;cursor:pointer}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Assignment 3 - D3.js interactive replicas</h1>
+    <div style="font-size:12px;color:#333">Click any chart to trigger the animation. Each chart has a small reset button.</div>
+  </header>
+
+  <div class="grid">
+    <!-- Chart 1: Vector space -->
+    <div class="card">
+      <div class="chart-title">Chart 1 — Vector Space (click to animate)</div>
+      <svg id="chart1" width="560" height="220"></svg>
+      <div class="hint">Grid + two basis vectors and a dashed interpolated path.</div>
+      <button class="small" id="reset1">Reset</button>
+    </div>
+
+    <!-- Chart 4: Frequency (stacked-ish area) -->
+    <div class="card">
+      <div class="chart-title">Chart 4 — Frequency (click to animate)</div>
+      <svg id="chart4" width="560" height="220"></svg>
+      <div class="hint">Small timeline with stacked area peaks.</div>
+      <button class="small" id="reset4">Reset</button>
+    </div>
+
+    <!-- Chart 2: Optimisation route -->
+    <div class="card">
+      <div class="chart-title">Chart 2 — Optimisation Route (click to animate)</div>
+      <svg id="chart2" width="360" height="260"></svg>
+      <div class="hint">Path drawn on a grid showing a route.</div>
+      <button class="small" id="reset2">Reset</button>
+    </div>
+
+    <!-- Chart 5: Math plots -->
+    <div class="card">
+      <div class="chart-title">Chart 5 — Math Plots (click to animate)</div>
+      <svg id="chart5" width="360" height="260"></svg>
+      <div class="hint">Simple bar + smooth function plot.</div>
+      <button class="small" id="reset5">Reset</button>
+    </div>
+
+    <!-- Chart 3: Venn -->
+    <div class="card">
+      <div class="chart-title">Chart 3 — Venn (click to animate)</div>
+      <svg id="chart3" width="560" height="260"></svg>
+      <div class="hint">Three overlapping circles, sizes are illustrative.</div>
+      <button class="small" id="reset3">Reset</button>
+    </div>
+
+    <!-- Chart 6: Sketch (simple line-draw) -->
+    <div class="card">
+      <div class="chart-title">Chart 6 — Sketch (click to animate)</div>
+      <svg id="chart6" width="360" height="260"></svg>
+      <div class="hint">A simple sketched-box with stroke animation.</div>
+      <button class="small" id="reset6">Reset</button>
+    </div>
+  </div>
+
+<script>
+/* ----------------------------- Chart 1 (Vector space) ----------------------------- */
+(function(){
+  const svg = d3.select('#chart1');
+  const w = +svg.attr('width'), h = +svg.attr('height');
+  const padding = {l:30,t:10,r:10,b:30};
+  const gridSize = 20;
+
+  // draw grid
+  for(let x=0;x<=w;x+=gridSize){
+    svg.append('line').attr('x1',x).attr('y1',0).attr('x2',x).attr('y2',h).attr('stroke','#e6eef0');
+  }
+  for(let y=0;y<=h;y+=gridSize){
+    svg.append('line').attr('x1',0).attr('y1',y).attr('x2',w).attr('y2',y).attr('stroke','#e6eef0');
+  }
+
+  // two basis vectors
+  const origin = {x:120,y:140};
+  const a = {x:220,y:40};
+  const b = {x:40,y:40};
+
+  svg.append('line').attr('class','vec a').attr('x1',origin.x).attr('y1',origin.y).attr('x2',a.x).attr('y2',a.y).attr('stroke','#2b7a78').attr('stroke-width',3).attr('marker-end','url(#arrow)');
+  svg.append('line').attr('class','vec b').attr('x1',origin.x).attr('y1',origin.y).attr('x2',b.x).attr('y2',b.y).attr('stroke','#7a2b78').attr('stroke-width',3).attr('marker-end','url(#arrow)');
+
+  // arrow marker
+  svg.append('defs').append('marker').attr('id','arrow').attr('viewBox','0 -5 10 10').attr('refX',6).attr('refY',0).attr('markerWidth',6).attr('markerHeight',6).attr('orient','auto')
+    .append('path').attr('d','M0,-5L10,0L0,5').attr('fill','#333');
+
+  // dashed interpolation path (initially invisible)
+  const interp = svg.append('path').attr('d',`M${origin.x},${origin.y} L${origin.x+(a.x-origin.x)/2},${origin.y+(a.y-origin.y)/2} L${origin.x+(b.x-origin.x)/2},${origin.y+(b.y-origin.y)/2}`).attr('fill','none').attr('stroke','#2b2b2b').attr('stroke-dasharray','6 4').attr('opacity',0.6);
+
+  function animate(){
+    // animate a copy that moves and morphs
+    const p = svg.append('path').attr('d',`M${origin.x},${origin.y} L${a.x},${a.y}`).attr('stroke','#2b7a78').attr('stroke-width',2).attr('fill','none');
+    p.transition().duration(1200).attrTween('d',function(){
+      return function(t){
+        const ix = origin.x + (1-t)*(a.x-origin.x) + t*(b.x-origin.x);
+        const iy = origin.y + (1-t)*(a.y-origin.y) + t*(b.y-origin.y);
+        return `M${origin.x},${origin.y} L${ix},${iy}`;
+      };
+    }).transition().duration(800).style('opacity',0).remove();
+  }
+
+  svg.on('click', ()=>{ animate(); animate(); });
+  d3.select('#reset1').on('click', ()=>{ svg.selectAll('path:not(.vec)').remove(); });
+})();
+
+/* ----------------------------- Chart 2 (Optimisation route) ----------------------------- */
+(function(){
+  const svg = d3.select('#chart2');
+  const w = +svg.attr('width'), h = +svg.attr('height');
+  const grid = 20;
+  for(let x=0;x<=w;x+=grid) svg.append('line').attr('x1',x).attr('y1',0).attr('x2',x).attr('y2',h).attr('stroke','#f0f5f5');
+  for(let y=0;y<=h;y+=grid) svg.append('line').attr('x1',0).attr('y1',y).attr('x2',w).attr('y2',y).attr('stroke','#f0f5f5');
+
+  const points = d3.range(12).map((d,i)=>[40 + i*24 + (i%2? -6:6), 200 - (i%3)*36 - (Math.sin(i/2)*20)]);
+  const line = d3.line().curve(d3.curveCatmullRom);
+  const path = svg.append('path').attr('d',line(points)).attr('fill','none').attr('stroke','#2b7a78').attr('stroke-width',3).attr('stroke-linecap','round');
+
+  // draw points
+  svg.selectAll('circle.pt').data(points).enter().append('circle').attr('class','pt').attr('cx',d=>d[0]).attr('cy',d=>d[1]).attr('r',4).attr('fill','#f28c8c');
+
+  function animate(){
+    const total = path.node().getTotalLength();
+    path.attr('stroke-dasharray', total + ' ' + total).attr('stroke-dashoffset', total)
+      .transition().duration(1600).ease(d3.easeCubic).attr('stroke-dashoffset', 0);
+  }
+  svg.on('click', animate);
+  d3.select('#reset2').on('click', ()=>{ path.interrupt().attr('stroke-dashoffset',0); });
+})();
+
+/* ----------------------------- Chart 3 (Venn) ----------------------------- */
+(function(){
+  const svg = d3.select('#chart3');
+  const w = +svg.attr('width'), h = +svg.attr('height');
+  const cx = w/2, cy = h/2;
+  const circles = [ {x:cx-90,y:cy, r:70, color:'#7a6fd9', id:'c1'}, {x:cx-20,y:cy-20, r:80, color:'#d97ab0', id:'c2'}, {x:cx+80,y:cy+10, r:65, color:'#f3c45a', id:'c3'} ];
+
+  const g = svg.append('g');
+  g.selectAll('circle').data(circles).enter().append('circle').attr('cx',d=>d.x).attr('cy',d=>d.y).attr('r',d=>d.r).attr('fill',d=>d.color).attr('fill-opacity',0.5).attr('stroke','#b2a').attr('stroke-opacity',0.4);
+
+  function animate(){
+    g.selectAll('circle').transition().duration(700).attr('r', d=>d.r*1.25).transition().duration(600).attr('r', d=>d.r);
+  }
+  svg.on('click', animate);
+  d3.select('#reset3').on('click', ()=>{ g.selectAll('circle').interrupt().attr('r',d=>d.r); });
+})();
+
+/* ----------------------------- Chart 4 (Frequency stacked-ish) ----------------------------- */
+(function(){
+  const svg = d3.select('#chart4');
+  const w = +svg.attr('width'), h = +svg.attr('height');
+  const margin = {l:30,r:10,t:10,b:30};
+  const width = w - margin.l - margin.r, height = h - margin.t - margin.b;
+  const g = svg.append('g').attr('transform',`translate(${margin.l},${margin.t})`);
+
+  const x = d3.scaleLinear().domain([1980,2025]).range([0,width]);
+  const series = d3.range(4).map(i=> d3.range(40).map((d,j)=> ({x:1985+j, y: Math.max(0, Math.random()*Math.pow(j/8 + i/6,2) * (i+1))})));
+
+  const area = d3.area().x(d=>x(d.x)).y0(height).y1(d=>height - (d.y*2));
+  g.selectAll('path.area').data(series).enter().append('path').attr('class','area').attr('d',d=>area(d)).attr('fill',(d,i)=>['#d5f4e6','#fce4d6','#eed9f8','#ffd7d7'][Math.floor(Math.random()*4)] ).attr('opacity',0.8);
+
+  function animate(){
+    g.selectAll('path.area').transition().duration(1000).attrTween('d',function(d){
+      const old = d3.select(this).attr('d');
+      return function(t){
+        // jitter the heights for a playful animation
+        d.forEach(pt=> pt.y = pt.y * (0.7 + 0.6*Math.random()));
+        return area(d);
+      };
+    });
+  }
+  svg.on('click', animate);
+  d3.select('#reset4').on('click', ()=>{ /* no-op */ });
+})();
+
+/* ----------------------------- Chart 5 (Math plots) ----------------------------- */
+(function(){
+  const svg = d3.select('#chart5');
+  const w = +svg.attr('width'), h = +svg.attr('height');
+  const margin = {l:28,r:10,t:10,b:32};
+  const width = w - margin.l - margin.r, height = h - margin.t - margin.b;
+  const g = svg.append('g').attr('transform',`translate(${margin.l},${margin.t})`);
+
+  const x = d3.scaleBand().domain(d3.range(6)).range([0,width]).padding(0.2);
+  const y = d3.scaleLinear().domain([0,50]).range([height,0]);
+  const bars = [12,30,20,40,26,35];
+
+  g.selectAll('rect').data(bars).enter().append('rect').attr('x',(d,i)=>x(i)).attr('y',d=>y(0)).attr('width',x.bandwidth()).attr('height',0).attr('fill','#7a6fd9');
+
+  const lineX = d3.scaleLinear().domain([0,1]).range([0,width]);
+  const lineY = d3.scaleLinear().domain([0,1]).range([height,0]);
+  const funcPoints = d3.range(0,1.01,0.02).map(t=>({x:t,y:0.2 + 0.6*(1 - Math.pow(t,2))}));
+  const line = d3.line().x(d=>lineX(d.x)).y(d=>lineY(d.y)).curve(d3.curveMonotoneX);
+  const path = g.append('path').attr('d',line(funcPoints)).attr('fill','none').attr('stroke','#2b7a78').attr('stroke-width',2).attr('stroke-dasharray', '6 4').attr('opacity',0.9);
+
+  function animate(){
+    g.selectAll('rect').transition().duration(800).attr('y',d=>y(d)).attr('height',d=>height - y(d));
+    const total = path.node().getTotalLength();
+    path.attr('stroke-dasharray', total + ' ' + total).attr('stroke-dashoffset', total).transition().duration(900).attr('stroke-dashoffset',0);
+  }
+  svg.on('click', animate);
+  d3.select('#reset5').on('click', ()=>{ g.selectAll('rect').attr('y',d=>y(0)).attr('height',0); path.interrupt().attr('stroke-dashoffset',0); });
+})();
+/* ----------------------------- Chart 6 (Sketch) ----------------------------- */
+(function(){
+  const svg = d3.select('#chart6');
+  const w = +svg.attr('width'), h = +svg.attr('height');
+  const g = svg.append('g');
+  // Simple sketched box + stick-figure head (stylised)
+  const pathData = `M40,180 L300,180 L300,140 L180,140 L180,100 L120,100 L120,140 L40,140 Z`;
+  const p = g.append('path').attr('d',pathData).attr('fill','none').attr('stroke','#314b4b').attr('stroke-width',2).attr('stroke-linejoin','round');
+  // box head
+  const head = g.append('rect').attr('x',220).attr('y',20).attr('width',80).attr('height',60).attr('fill','none').attr('stroke','#314b4b').attr('stroke-width',2);
+  // pen-like line
+  const pen = g.append('path').attr('d','M160,120 C170,115 190,115 200,120').attr('fill','none').attr('stroke','#7a6fd9').attr('stroke-width',3).attr('stroke-linecap','round');
+
+  function animate(){
+    [p, head, pen].forEach(el=>{
+      const node = el.node();
+      const len = node.getTotalLength ? node.getTotalLength() : 400;
+      el.attr('stroke-dasharray', len + ' ' + len).attr('stroke-dashoffset', len).transition().duration(900).attr('stroke-dashoffset', 0);
+    });
+  }
+  svg.on('click', animate);
+  d3.select('#reset6').on('click', ()=>{ [p,head,pen].forEach(el=> el.interrupt().attr('stroke-dashoffset',0)); });
+})();
+
+</script>
+</body>
+</html>
